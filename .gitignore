@@ -111,3 +111,8 @@ jspm_packages/
 
 # Expo
 .expo/
+# Oversize archives blocked by GitHub (keep local-only)
+apps.zip
+Rental_App.zip
+*.tsbuildinfo
+
