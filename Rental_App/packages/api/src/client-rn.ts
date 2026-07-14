@@ -1,92 +1,101 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 
-// React Native compatible environment variables
-// These should be set in your React Native app's environment
-const supabaseUrl = 'https://gnisgfojzrrnidizrycj.supabase.co';
-const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImduaXNnZm9qenJybmlkaXpyeWNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTE3NjgyMDMsImV4cCI6MjA2NzM0NDIwM30.jLRIt4mqNa-6rnWudT_ciCvfPC0i0WlWFrCgC7NbhYM';
+/**
+ * React Native anon Supabase client.
+ * Credentials come only from environment variables — never hardcoded.
+ */
 
-// Global singleton instance with proper lifecycle management
-let supabaseClient: ReturnType<typeof createClient<Database>> | null = null;
+let supabaseClient: SupabaseClient<Database> | null = null;
 let isInitializing = false;
 
-// Create a function to get the client with proper error handling
-function createSupabaseClient() {
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error('Missing Supabase environment variables for React Native.');
-  }
-  
+function readPublicEnv(name: string): string | undefined {
+  // Prefer process.env; Metro/Expo may inject NEXT_PUBLIC_* or EXPO_PUBLIC_*.
+  return (
+    process.env[name] ||
+    process.env[name.replace(/^NEXT_PUBLIC_/, 'EXPO_PUBLIC_')]
+  );
+}
+
+function createAnonClient(
+  supabaseUrl: string,
+  supabaseAnonKey: string,
+): SupabaseClient<Database> {
   return createClient<Database>(supabaseUrl, supabaseAnonKey, {
     auth: {
-      autoRefreshToken: false, // Disable to prevent GoTrueClient warnings
-      persistSession: false,   // Disable to prevent storage issues
-      detectSessionInUrl: false, // Disable for React Native
-      storageKey: 'rental-app-rn-auth' // Unique storage key for React Native
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+      storageKey: 'rental-app-rn-auth',
     },
     global: {
       headers: {
-        'X-Client-Info': 'rental-app-rn'
-      }
-    }
+        'X-Client-Info': 'rental-app-rn',
+      },
+    },
   });
 }
 
-export function getSupabaseClient() {
-  // Return existing client if available
+export function getSupabaseClient(
+  supabaseUrl?: string,
+  supabaseAnonKey?: string,
+): SupabaseClient<Database> {
+  const url = supabaseUrl || readPublicEnv('NEXT_PUBLIC_SUPABASE_URL');
+  const key = supabaseAnonKey || readPublicEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY');
+
+  if (!url || !key) {
+    throw new Error(
+      'Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY for React Native',
+    );
+  }
+
   if (supabaseClient) {
     return supabaseClient;
   }
-  
-  // Prevent multiple simultaneous initializations
+
   if (isInitializing) {
     throw new Error('Supabase client is already being initialized');
   }
-  
-  // Create new client
+
   try {
     isInitializing = true;
-    supabaseClient = createSupabaseClient();
+    supabaseClient = createAnonClient(url, key);
     return supabaseClient;
   } finally {
     isInitializing = false;
   }
 }
 
-// Export the client for React Native
-export const supabase = getSupabaseClient();
-
-// Cleanup function for testing or when needed
-export function resetSupabaseClient() {
-  if (supabaseClient) {
-    // Clean up any subscriptions or listeners if needed
-    supabaseClient = null;
+export const supabase = (() => {
+  try {
+    return getSupabaseClient();
+  } catch {
+    console.error('Failed to get React Native Supabase client');
+    return null;
   }
+})();
+
+export function resetSupabaseClient(): void {
+  supabaseClient = null;
   isInitializing = false;
 }
 
-// Helper function to handle Supabase errors
-export function handleSupabaseError(error: any): string {
-  if (error?.message) {
-    return error.message;
-  }
-  if (error?.error_description) {
-    return error.error_description;
+export function handleSupabaseError(error: unknown): string {
+  if (error && typeof error === 'object') {
+    const err = error as { message?: string; error_description?: string };
+    if (err.message) return err.message;
+    if (err.error_description) return err.error_description;
   }
   return 'An unexpected error occurred';
 }
 
-// Helper function to create API response
-export function createApiResponse<T>(data: T | null, error: string | null = null): ApiResponse<T> {
+export function createApiResponse<T>(
+  data: T | null,
+  error: string | null = null,
+): { data: T | null; error: string | null; success: boolean } {
   return {
     data,
     error,
-    success: !error
+    success: !error,
   };
-}
-
-// Type for API response
-export interface ApiResponse<T> {
-  data: T | null;
-  error: string | null;
-  success: boolean;
 }

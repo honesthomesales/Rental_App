@@ -1,99 +1,118 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from './database.types';
 
-// Environment variables for configuration
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://gnisgfojzrrnidizrycj.supabase.co';
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImduaXNnZm9qenJybmlkaXpyeWNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTE3NjgyMDMsImV4cCI6MjA2NzM0NDIwM30.jLRIt4mqNa-6rnWudT_ciCvfPC0i0WlWFrCgC7NbhYM';
+/**
+ * Browser/shared anon Supabase client.
+ *
+ * - Uses ONLY NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_ANON_KEY
+ * - Never embeds credential fallbacks
+ * - Never reads server secret environment variables
+ *
+ * Privileged server access belongs in the package "./server" entry
+ * (not re-exported from the package public entry).
+ */
 
-// Global singleton instance with proper lifecycle management
-let supabaseClient: ReturnType<typeof createClient<Database>> | null = null;
+let supabaseClient: SupabaseClient<Database> | null = null;
 let isInitializing = false;
 
-// Create a function to get the client with proper error handling
-function createSupabaseClient() {
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error('Supabase configuration is missing. Please check your environment variables.');
-  }
-  
+function createAnonClient(
+  supabaseUrl: string,
+  supabaseAnonKey: string,
+): SupabaseClient<Database> {
   return createClient<Database>(supabaseUrl, supabaseAnonKey, {
     auth: {
-      autoRefreshToken: false, // Disable to prevent GoTrueClient warnings
-      persistSession: false,   // Disable to prevent storage issues
-      detectSessionInUrl: false, // Disable for static export compatibility
-      storageKey: 'rental-app-auth' // Unique storage key to prevent conflicts
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+      storageKey: 'rental-app-auth',
     },
     global: {
       headers: {
-        'X-Client-Info': 'rental-app-web'
-      }
-    }
+        'X-Client-Info': 'rental-app-web',
+        Accept: 'application/json',
+        Prefer: 'return=representation',
+      },
+    },
   });
 }
 
-export function getSupabaseClient() {
-  // Server-side check
+/**
+ * Returns a singleton anon/public Supabase client for browser use.
+ * Optional args override public env vars (for tests only — never pass service-role keys).
+ */
+export function getSupabaseClient(
+  supabaseUrl?: string,
+  supabaseAnonKey?: string,
+): SupabaseClient<Database> {
   if (typeof window === 'undefined') {
     throw new Error('Supabase client cannot be used on the server side');
   }
-  
-  // Return existing client if available
+
+  const url = supabaseUrl || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = supabaseAnonKey || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!url || !key) {
+    throw new Error(
+      'Missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY',
+    );
+  }
+
   if (supabaseClient) {
     return supabaseClient;
   }
-  
-  // Prevent multiple simultaneous initializations
+
   if (isInitializing) {
     throw new Error('Supabase client is already being initialized');
   }
-  
-  // Create new client
+
   try {
     isInitializing = true;
-    supabaseClient = createSupabaseClient();
+    supabaseClient = createAnonClient(url, key);
     return supabaseClient;
   } finally {
     isInitializing = false;
   }
 }
 
-// Export a single instance getter to prevent multiple clients
+/** Lazy singleton getter for browser modules (null on server). */
 export const supabase = (() => {
   if (typeof window === 'undefined') {
     return null;
   }
-  
   try {
     return getSupabaseClient();
   } catch (error) {
-    console.error('Failed to get Supabase client:', error);
+    console.error('Failed to get Supabase client');
     return null;
   }
 })();
 
-// Cleanup function for testing or when needed
-export function resetSupabaseClient() {
-  if (supabaseClient) {
-    // Clean up any subscriptions or listeners if needed
-    supabaseClient = null;
-  }
+/** @internal test helper — clears singleton between tests */
+export function resetSupabaseClient(): void {
+  supabaseClient = null;
   isInitializing = false;
 }
 
-export function handleSupabaseError(error: any): string {
-  if (error?.message) {
-    return error.message;
-  }
-  if (error?.error_description) {
-    return error.error_description;
+export function __resetSupabaseClientForTests(): void {
+  resetSupabaseClient();
+}
+
+export function handleSupabaseError(error: unknown): string {
+  if (error && typeof error === 'object') {
+    const err = error as { message?: string; error_description?: string };
+    if (err.message) return err.message;
+    if (err.error_description) return err.error_description;
   }
   return 'An unexpected error occurred';
 }
 
-// Helper function to create API response - maintain original signature for compatibility
-export function createApiResponse<T>(data: T | null, error: string | null = null): { data: T | null; error: string | null; success: boolean } {
+export function createApiResponse<T>(
+  data: T | null,
+  error: string | null = null,
+): { data: T | null; error: string | null; success: boolean } {
   return {
     data,
     error,
-    success: !error
+    success: !error,
   };
-} 
+}

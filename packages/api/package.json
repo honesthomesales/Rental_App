@@ -4,15 +4,28 @@
   "description": "Shared API client and types for rental management app",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server-client.d.ts",
+      "default": "./dist/server-client.js"
+    }
+  },
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
     "clean": "rm -rf dist",
     "generate-periods": "node scripts/run-generate-periods.js",
-    "test-late-tenants": "node scripts/test-late-tenants.js"
+    "test-late-tenants": "node scripts/test-late-tenants.js",
+    "test:security": "node ../../scripts/check-no-hardcoded-supabase-secrets.js && node src/__tests__/run-client-security.js",
+    "test": "npm run test:security"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.38.0",
+    "server-only": "^0.0.1",
     "zod": "^3.22.0"
   },
   "devDependencies": {
@@ -22,4 +35,4 @@
   "peerDependencies": {
     "react": "^18.2.0"
   }
-} 
+}
