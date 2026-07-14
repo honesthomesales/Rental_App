@@ -1,0 +1,44 @@
+{
+  "extends": ["next/core-web-vitals"],
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["**/utils"],
+            "importNames": ["calculateTotalLatePayments", "isTenantLate"],
+            "message": "Use canonical database views instead of client-side calculators. Import from @rental-app/api queries instead."
+          }
+        ]
+      }
+    ],
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "CallExpression[callee.name='calculateTotalLatePayments']",
+        "message": "calculateTotalLatePayments is deprecated. Use getLateTenants() from @rental-app/api instead."
+      },
+      {
+        "selector": "CallExpression[callee.name='isTenantLate']",
+        "message": "isTenantLate is deprecated. Use getLateTenants() from @rental-app/api instead."
+      },
+      {
+        "selector": "MemberExpression[object.property.name='RENT_rent_periods']",
+        "message": "Direct access to RENT_rent_periods is forbidden. Use canonical database views instead."
+      },
+      {
+        "selector": "MemberExpression[object.property.name='RENT_payments']",
+        "message": "Direct access to RENT_payments is forbidden for arrears. Use canonical database views instead."
+      },
+      {
+        "selector": "Literal[value='RENT_rent_periods']",
+        "message": "Direct reference to RENT_rent_periods table is forbidden. Use canonical database views instead."
+      },
+      {
+        "selector": "Literal[value='RENT_payments']",
+        "message": "Direct reference to RENT_payments table is forbidden for arrears. Use canonical database views instead."
+      }
+    ]
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "name": "rental-app",
+  "version": "1.0.0",
+  "description": "Production-grade rental management app with Supabase backend",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:web": "turbo run dev --filter=@rental-app/web",
+    "dev:android": "turbo run dev --filter=@rental-app/android",
+    "dev:tablet": "turbo run dev --filter=@rental-app/tablet",
+    "build": "turbo run build",
+    "build:packages": "turbo run build --filter=@rental-app/api --filter=@rental-app/ui",
+    "build:web": "turbo run build --filter=@rental-app/web",
+    "build:android": "turbo run build --filter=@rental-app/android",
+    "build:tablet": "turbo run build --filter=@rental-app/tablet",
+    "test": "turbo run test",
+    "test:web": "turbo run test --filter=@rental-app/web",
+    "test:api": "turbo run test --filter=@rental-app/api",
+    "lint": "turbo run lint",
+    "clean": "turbo run clean",
+    "install:all": "npm install && npm install --workspaces",
+    "check:canonical": "node scripts/check-canonical.js",
+    "check:secrets": "node scripts/check-no-hardcoded-supabase-secrets.js",
+    "check:bundles": "node scripts/scan-browser-bundles.js",
+    "prepush": "npm run check:secrets && npm run check:canonical && npm run lint && npm run test",
+    "db:migrate": "supabase db push",
+    "db:reset": "supabase db reset",
+    "db:seed": "supabase db reset --seed-file=supabase/seed.sql",
+    "db:setup": "npm run db:migrate && npm run db:seed"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.38.0",
+    "turbo": "^1.10.0",
+    "typescript": "^5.9.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "critters": "^0.0.23",
+    "date-fns": "^4.1.0",
+    "next": "^15.5.2",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "styled-jsx": "^5.1.7"
+  }
+}
