@@ -2,19 +2,24 @@ name: Deploy Pages
 
 on:
   push:
-    branches: [ main, master ]
-  workflow_dispatch:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
+# Default: read-only. Deploy job elevates Pages permissions only when needed.
 permissions:
   contents: read
-  pages: write
-  id-token: write
+
+concurrency:
+  group: pages-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  deploy:
+  validate:
+    name: Validate
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,36 +27,89 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 20
+          cache: npm
 
       - name: Install dependencies
-        run: |
-          npm install
-          cd packages/api
-          npm install
-          npm run build
-          cd ../../apps/web
-          npm install
+        run: npm ci
 
-      - name: Build
-        run: |
-          cd apps/web
-          npm run build:static
+      - name: Secret scan
+        run: npm run check:secrets
+
+      - name: API security tests
+        run: npm --workspace @rental-app/api run test:security
+
+      - name: Client boundary check
+        run: node scripts/check-client-boundary.js
+
+      - name: Build API package
+        run: npm --workspace @rental-app/api run build
+
+      - name: Production web build
+        run: npm run build:web
+
+      - name: Browser bundle scan
+        run: npm run check:bundles
+
+      - name: Diff whitespace check
+        run: git diff --check
+
+      - name: Lint web
+        timeout-minutes: 5
+        run: npm --workspace @rental-app/web run lint
+
+  deploy:
+    name: Deploy GitHub Pages
+    needs: validate
+    # Never on pull_request. Only push to main or workflow_dispatch from main.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build API package
+        run: npm --workspace @rental-app/api run build
+
+      - name: Build static GitHub Pages site
+        working-directory: apps/web
+        run: npm run build:static
         env:
           NODE_ENV: production
-          GITHUB_PAGES: true
+          GITHUB_PAGES: 'true'
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL }}
 
+      - name: Browser bundle scan (export output)
+        run: npm run check:bundles
+
       - name: Setup Pages
         uses: actions/configure-pages@v4
 
-      - name: Upload artifact
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: apps/web/out
 
       - name: Deploy to GitHub Pages
-        uses: actions/deploy-pages@v4
         id: deployment
+        uses: actions/deploy-pages@v4

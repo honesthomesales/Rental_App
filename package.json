@@ -27,7 +27,10 @@
     "db:migrate": "supabase db push",
     "db:reset": "supabase db reset",
     "db:seed": "supabase db reset --seed-file=supabase/seed.sql",
-    "db:setup": "npm run db:migrate && npm run db:seed"
+    "db:setup": "npm run db:migrate && npm run db:seed",
+    "check:secrets": "node scripts/check-no-hardcoded-supabase-secrets.js",
+    "check:bundles": "node scripts/scan-browser-bundles.js",
+    "prepush": "npm run check:secrets && npm run lint && npm run test"
   },
   "devDependencies": {
     "@supabase/supabase-js": "^2.38.0",
@@ -39,7 +42,6 @@
   "dependencies": {
     "@react-native-community/cli-platform-android": "^20.0.0",
     "@react-native/gradle-plugin": "^0.81.0",
-    "critters": "^0.0.23",
-    "date-fns": "^4.1.0"
+    "critters": "^0.0.23"
   }
 }

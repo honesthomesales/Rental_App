@@ -6,15 +6,17 @@ const nextConfig = {
   basePath: isProd ? '/Rental_App' : '',
   trailingSlash: true,
   images: {
-    unoptimized: true
+    unoptimized: true,
   },
   swcMinify: true,
+  // SECURITY_BUNDLE_SCAN=1 may skip type/lint gates for offline bundle inspection only.
+  // Normal builds (unset) remain strict and are never weakened by default.
   typescript: {
-    ignoreBuildErrors: false
-  }
+    ignoreBuildErrors: process.env.SECURITY_BUNDLE_SCAN === '1',
+  },
+  eslint: {
+    ignoreDuringBuilds: process.env.SECURITY_BUNDLE_SCAN === '1',
+  },
 };
 
-module.exports = nextConfig; 
-
-
-
+module.exports = nextConfig;

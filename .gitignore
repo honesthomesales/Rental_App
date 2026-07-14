@@ -32,3 +32,9 @@ node_modules/
 out/
 dist/
 build/
+
+# Oversize archives / TS incremental build info (local-only)
+apps.zip
+Rental_App.zip
+*.tsbuildinfo
+

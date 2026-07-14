@@ -1,7 +1,11 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { format, startOfMonth, endOfMonth, subMonths, addMonths } from 'date-fns'
+import format from 'date-fns/format'
+import startOfMonth from 'date-fns/startOfMonth'
+import endOfMonth from 'date-fns/endOfMonth'
+import subMonths from 'date-fns/subMonths'
+import addMonths from 'date-fns/addMonths'
 import { Calendar, DollarSign, TrendingUp, PieChart, Plus, Minus, ChevronLeft, ChevronRight, Edit, Trash2 } from 'lucide-react'
 import { supabase } from '@rental-app/api'
 import { normalizeRentToMonthly, extractRentCadence, getRentCadenceFromLease } from '../../lib/utils'
