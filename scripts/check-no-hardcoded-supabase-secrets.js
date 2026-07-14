@@ -15,6 +15,7 @@ const SKIP_DIR = new Set([
   'node_modules',
   '.git',
   '.next',
+  'out',
   '.turbo',
   'dist',
   'coverage',

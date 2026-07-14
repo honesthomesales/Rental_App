@@ -24,4 +24,5 @@ export { LeasesService } from './services/leases';
 export { TransactionsService } from './services/transactions';
 export { PaymentsService } from './services/payments';
 export { RentPeriodsService } from './services/rentPeriods';
-export { OtherService, OtherEntry } from './services/other';
+export { OtherService } from './services/other';
+export type { OtherEntry } from './services/other';

@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 /**
  * Scan Next.js browser bundles for credential leakage.
+ * Scans both Next build output and static-export output when present:
+ *   - apps/web/.next/static
+ *   - apps/web/out/_next/static
  * Allows public anon-role JWTs. Fails on service_role or substituted service values.
  * Never prints credential values.
  */
@@ -8,7 +11,10 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const staticRoot = path.join(ROOT, 'apps', 'web', '.next', 'static');
+const STATIC_ROOTS = [
+  path.join(ROOT, 'apps', 'web', '.next', 'static'),
+  path.join(ROOT, 'apps', 'web', 'out', '_next', 'static'),
+];
 
 try {
   require('dotenv').config({ path: path.join(ROOT, 'apps', 'web', '.env.local') });
@@ -19,8 +25,11 @@ try {
   /* optional */
 }
 
-if (!fs.existsSync(staticRoot)) {
-  console.error('BUNDLE SCAN FAILED: apps/web/.next/static not found (run production build first)');
+const existingRoots = STATIC_ROOTS.filter((dir) => fs.existsSync(dir));
+if (existingRoots.length === 0) {
+  console.error(
+    'BUNDLE SCAN FAILED: neither apps/web/.next/static nor apps/web/out/_next/static found (run production build first)',
+  );
   process.exit(2);
 }
 
@@ -52,7 +61,7 @@ function decodeRole(jwt) {
   }
 }
 
-const files = walk(staticRoot);
+const files = existingRoots.flatMap((root) => walk(root));
 const service = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 
@@ -96,6 +105,11 @@ for (const file of files) {
   }
 }
 
+console.log(
+  `BUNDLE_ROOTS_SCANNED=${existingRoots
+    .map((r) => path.relative(ROOT, r).replace(/\\/g, '/'))
+    .join(',')}`,
+);
 console.log(`BUNDLE_FILES_SCANNED=${files.length}`);
 console.log(`ANON_ROLE_JWTS=${anonJwts}`);
 console.log(`SERVICE_ROLE_JWTS=${serviceRoleJwts}`);
